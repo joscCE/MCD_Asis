@@ -1,35 +1,51 @@
 from playwright.sync_api import sync_playwright
 
+
+def select_choices(page, select_id, texto):
+    wrapper = page.locator(f"#{select_id}").locator("xpath=ancestor::div[contains(@class,'choices')]")
+
+    # 1. Abrir dropdown
+    wrapper.locator(".choices__inner").click()
+
+    # 2. Esperar dropdown visible
+    page.wait_for_selector(".choices__list--dropdown .choices__item--choice", state="visible")
+
+    # 3. Hacer clic en opción por texto
+    page.locator(f'.choices__item--choice:has-text("{texto}")').click()
+
+
+
 def run_bot(usuario, contrasena):
     with sync_playwright() as p:
         browser = p.firefox.launch(headless=False)
         page = browser.new_page()
 
-        # 1. Entrar al login
         page.goto("https://aplics.tec.ac.cr/TutoriasDOPEstudiantes/Login/Index")
 
-        # 2. Iniciar sesión
         page.fill("#user", usuario)
         page.fill("#pass", contrasena)
         page.click("#ingresar")
 
         page.wait_for_load_state("networkidle")
 
-# Asegurarse de que la página terminó de cargar
-        page.wait_for_load_state("networkidle")
-
-# 1) Forzar que el menú esté visible: click o hover al link "Seguimiento"
         page.locator('a:has-text("Seguimiento")').click()
 
-# 2) Esperar a que aparezca la opción "Registro"
-        page.wait_for_selector('a[href="/TutoriasDOPEstudiantes/registrotutoria/index"]', timeout=5000)
-
-# 3) Click en el enlace
         page.locator('a[href="/TutoriasDOPEstudiantes/registrotutoria/index"]').click()
 
-# 4) esperar a al formulario:
+        page.wait_for_selector("#ddlPeriodo")
 
-        page.wait_for_selector("#ddlSede", timeout=8000)
+
+        # Selecciones:
+        select_choices(page, "ddlSede", "CA - CAMPUS TECNOLOGICO CENTRAL CARTAGO")
+        select_choices(page, "ddlPeriodo", "2 S 2025")
+        
+
+
+
+
+
+
+
 
 #         # 4. Llenar formulario
 #         page.select_option("#periodo", value="2025-1")
