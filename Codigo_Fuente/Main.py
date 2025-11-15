@@ -1,23 +1,30 @@
+import tkinter as tk
+from tkinter import filedialog, messagebox
 from playwright.sync_api import sync_playwright
 
+# ---------------------------
+# BOT (tu misma función)
+# ---------------------------
 
 def select_choices(page, select_id, texto):
-    wrapper = page.locator(f"#{select_id}").locator("xpath=ancestor::div[contains(@class,'choices')]")
+    wrapper = page.locator(
+        f"#{select_id}"
+    ).locator("xpath=ancestor::div[contains(@class,'choices')]")
 
-    # 1. Abrir dropdown
     wrapper.locator(".choices__inner").click()
 
-    # 2. Esperar dropdown visible
-    page.wait_for_selector(".choices__list--dropdown .choices__item--choice", state="visible")
+    dropdown = wrapper.locator(".choices__list--dropdown")
+    dropdown.wait_for(state="visible")
 
-    # 3. Hacer clic en opción por texto
-    page.locator(f'.choices__item--choice:has-text("{texto}")').click()
+    opcion = dropdown.locator(f'.choices__item--choice:has-text("{texto}")')
+    opcion.wait_for(state="visible")
+    opcion.click()
 
 
+def run_bot(usuario, contrasena, lista_asistencia):
 
-def run_bot(usuario, contrasena):
     with sync_playwright() as p:
-        browser = p.firefox.launch(headless=False)
+        browser = p.chromium.launch(headless=False)
         page = browser.new_page()
 
         page.goto("https://aplics.tec.ac.cr/TutoriasDOPEstudiantes/Login/Index")
@@ -29,57 +36,123 @@ def run_bot(usuario, contrasena):
         page.wait_for_load_state("networkidle")
 
         page.locator('a:has-text("Seguimiento")').click()
-
         page.locator('a[href="/TutoriasDOPEstudiantes/registrotutoria/index"]').click()
 
         page.wait_for_selector("#ddlPeriodo")
 
-
-        # Selecciones:
-        select_choices(page, "ddlSede", "CA - CAMPUS TECNOLOGICO CENTRAL CARTAGO")
         select_choices(page, "ddlPeriodo", "2 S 2025")
+        page.wait_for_load_state("networkidle")
+
+        select_choices(page, "ddlSede", "CA - CAMPUS TECNOLOGICO CENTRAL CARTAGO")
+        select_choices(page, "ddlDepartamento", "E - ESCUELA DE INGENIERIA EN ELECTRONICA")
+        select_choices(page, "ddlCurso", "EL2114 - CIRCUITOS ELECTRICOS EN CORRIENTE ALTERNA")
+        select_choices(page, "ddlTutor", "2023135620 - CAMPOS SALAZAR JOSE EDUARDO")
+        select_choices(page, "ddlTipoTutoria", "Tutoría grupal")
+
+        page.fill("#dtpFechaTutoria", "2025-11-12")
+
+        page.click("#btnCrearTutoria")
+        page.wait_for_timeout(900)
+
+        page.click("#btnConfirmar")
+        page.wait_for_timeout(900)
+
+        page.click("button:has-text('Cerrar')")
+
+        page.click("#btnRegistrarAsistencia")
+        page.wait_for_selector("#ddlEstudiante")
+
+        # REGISTRAR SOLO LOS QUE ASISTIERON
+        for nombre in lista_asistencia:
+            select_choices(page, "ddlEstudiante", nombre)
+            page.click("#btnGuardarAsistencia")
+            page.wait_for_timeout(800)
+            page.click("button:has-text('Cerrar')")
+
+        input("Bot terminado. ENTER para cerrar")
+
+
+# ---------------------------
+# INTERFAZ GRAFICA (TKINTER)
+# ---------------------------
+
+class App:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Registro de Tutorías - TEC")
+
+        self.frame = tk.Frame(root, padx=15, pady=15)
+        self.frame.pack()
+
+        tk.Label(self.frame, text="Usuario TEC:").grid(row=0, column=0, sticky="w")
+        tk.Label(self.frame, text="Contraseña:").grid(row=1, column=0, sticky="w")
+
+        self.entry_user = tk.Entry(self.frame, width=30)
+        self.entry_pass = tk.Entry(self.frame, width=30, show="*")
+
+        self.entry_user.grid(row=0, column=1)
+        self.entry_pass.grid(row=1, column=1)
+
+        tk.Button(self.frame, text="Cargar Lista", command=self.cargar_lista).grid(row=2, column=0, pady=10)
+        tk.Button(self.frame, text="Registrar Asistencia", command=self.registrar).grid(row=2, column=1)
+
+        self.lista_frame = tk.Frame(self.root)
+        self.lista_frame.pack(pady=10)
+
+        self.check_vars = []
+        self.student_checks = []
+
+    # Cargar archivo con lista de estudiantes
+    def cargar_lista(self):
+        ruta = filedialog.askopenfilename(filetypes=[("Texto", "*.txt"), ("CSV", "*.csv")])
+        if not ruta:
+            return
         
+        with open(ruta, "r", encoding="utf-8") as f:
+            nombres = [line.strip() for line in f.readlines() if line.strip()]
+
+        # limpiar el frame antes
+        for widget in self.lista_frame.winfo_children():
+            widget.destroy()
+
+        self.check_vars = []
+        self.student_checks = []
+
+        tk.Label(self.lista_frame, text="Seleccione quienes asistieron:", font=("Arial", 12, "bold")).pack()
+
+        for nombre in nombres:
+            var = tk.BooleanVar()
+            chk = tk.Checkbutton(self.lista_frame, text=nombre, variable=var)
+            chk.pack(anchor="w")
+
+            self.check_vars.append(var)
+            self.student_checks.append(nombre)
+
+    # Registrar asistencia
+    def registrar(self):
+        usuario = self.entry_user.get().strip()
+        contrasena = self.entry_pass.get().strip()
+
+        if not usuario or not contrasena:
+            messagebox.showwarning("Faltan datos", "Debe ingresar usuario y contraseña.")
+            return
+
+        lista_asistencia = [
+            nombre for nombre, var in zip(self.student_checks, self.check_vars) if var.get()
+        ]
+
+        if not lista_asistencia:
+            messagebox.showwarning("Sin Asistentes", "Debe seleccionar al menos un estudiante.")
+            return
+
+        messagebox.showinfo("Iniciando", "El bot comenzará ahora...")
+        run_bot(usuario, contrasena, lista_asistencia)
 
 
+# ---------------------------
+# INICIAR APP
+# ---------------------------
 
-
-
-
-
-
-#         # 4. Llenar formulario
-#         page.select_option("#periodo", value="2025-1")
-#         page.select_option("#departamento", value="ELECTRONICA")
-#         page.select_option("#curso", value="CE4301")
-#         page.select_option("#tipo_tutoria", value="GRUPAL")
-#         page.select_option("#semana", value="Semana 6")
-#         page.fill("#fecha", "2025-03-09")
-#         page.select_option("#numero_tutoria", value="1")
-
-#         # 5. Guardar la boleta
-#         page.click("text=Crear")
-#         page.wait_for_timeout(1000)
-
-#         # 6. Registrar estudiantes uno por uno
-#         for est in estudiantes:
-#             page.fill("#campoBuscarEstudiante", est)
-#             page.wait_for_timeout(500)
-#             page.click("text=Agregar")  
-#             page.wait_for_timeout(300)
-
-#         # 7. Finalizar
-#         page.click("text=Registrar")
-#         page.wait_for_timeout(2000)
-
-#         browser.close()
-
-
-# # Ejemplo de lista de estudiantes
-# lista = [
-#     "Juan Pérez",
-#     "María Castillo",
-#     "Luis Martínez",
-#     "Ana Gómez"
-# ]
-
-run_bot("j.campos@estudiantec.cr", "Fbjsc2121-")
+root = tk.Tk()
+app = App(root)
+root.mainloop()
