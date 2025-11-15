@@ -1,4 +1,5 @@
 Primeros Pasos
 
--pip install playwright
--playwright install
+1 -pip install playwright
+
+2 -playwright install

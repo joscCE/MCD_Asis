@@ -3,7 +3,7 @@ from tkinter import filedialog, messagebox
 from playwright.sync_api import sync_playwright
 
 # ---------------------------
-# BOT (tu misma función)
+# BOT 
 # ---------------------------
 
 def select_choices(page, select_id, texto):
@@ -73,7 +73,7 @@ def run_bot(usuario, contrasena, lista_asistencia):
 
 
 # ---------------------------
-# INTERFAZ GRAFICA (TKINTER)
+# INTERFAZ GRAFICA 
 # ---------------------------
 
 class App:
