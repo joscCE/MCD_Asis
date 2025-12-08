@@ -1,6 +1,9 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox
-import Bot
+from Bot import run_bot
+from datetime import datetime
+
+
 # ---------------------------
 # INTERFAZ GRAFICA 
 # ---------------------------
@@ -12,7 +15,8 @@ class App:
         self.frame = tk.Frame(root, padx=15, pady=15)
         self.frame.pack()
         self.perfil = None
-
+        self.Nombre_Tutor = None
+        self.Correo_Tutor = None
 
         tk.Button(self.frame, text="Perfil", command=self.cargar_perfil)\
             .grid(row=0,column=0, sticky="W")
@@ -25,9 +29,9 @@ class App:
         self.entry_fecha = tk.Entry(self.frame, width=30)
         self.entry_fecha.grid(row=2, column=1)
 
-        tk.Label(self.frame, text="Contrasena").grid(row=3, column=0, sticky="w")
-        self.entry_fecha = tk.Entry(self.frame, width=30)
-        self.entry_fecha.grid(row=3, column=1)
+        tk.Label(self.frame, text="Contrasena:").grid(row=3, column=0, sticky="w")
+        self.contra = tk.Entry(self.frame, width=30, show='*')
+        self.contra.grid(row=3, column=1)
     
       
         # ----- Lista -----
@@ -36,7 +40,25 @@ class App:
 
         self.check_vars = []
         self.student_checks = []
+        #-------- Cargar lista de integrantes ----------------------------
+        self.cargar_lista()
 
+        #------------Cargar_fecha_de_hoy--------------------------------------
+
+        self.entry_fecha.insert(0,self.Obtener_fecha())
+        self.Actualizar_Datos()
+
+
+    def Actualizar_Datos(self):
+        try:
+            Datos = self.Obtener_Datos_Perfil()
+            self.Nombre_Tutor = Datos[1] #correo del tutor
+            self.Correo_Tutor = Datos[0] #nombre del tutor
+        except:
+            print("hubo un error")    
+
+    # ------------------pestana de perfil-----------------------------------------
+    
     def cargar_perfil(self):
         self.perfil = tk.Toplevel(self.root)
         self.perfil.title("perfil de tutor")
@@ -51,18 +73,63 @@ class App:
         
         self.entry_user.grid(row=1, column=1)
         self.entry_nombre.grid(row=3, column=1)
+        
+        #insertar los datos que ya esta en la base en los entries
+
+        self.entry_user.insert(0, str(self.Correo_Tutor))
+        self.entry_nombre.insert(0, str(self.Nombre_Tutor))
 
         # ----- Botones -----
-        tk.Button(self.frame_perfil , text="Cargar Lista", command=self.cargar_lista)\
+        tk.Button(self.frame_perfil , text="Cargar Lista", command=self.Elegir_Lista)\
             .grid(row=5, column=0, pady=10)
-        tk.Button(self.frame_perfil , text="Guardar", command=self.perfil.destroy)\
+        tk.Button(self.frame_perfil , text="Guardar", command= lambda:[self.Obtener_Enviar_Datos([self.entry_user,self.entry_nombre]), self.cargar_lista(), self.Actualizar_Datos()])\
             .grid(row=5, column=1, pady=10)
-      
 
+        #Cargar Datos desde "Datos No tocar"
+        
 
-    
+    # ---------------------Obtener Datos de los entries --------------------------------------
+
+    def Obtener_Enviar_Datos(self, Entries):
+        Datos = []
+        for n in Entries:
+            Datos.append(n.get())
+        self.guardar_datos(Datos)
+
+    # ---------------------guardar los datos --------------------------------------
+
+    def guardar_datos(self, Datos):
+        with open("Datos_No_tocar", "w") as file:
+            for dato in Datos:
+                file.write(str(dato)+'\n')
+        self.perfil.destroy()
     # -----------------------------------------------------------
     def cargar_lista(self):
+        try:
+            with open("Lista_Integrantes", "r", encoding="utf-8") as f:
+                nombres = [line.strip() for line in f.readlines() if line.strip()]
+
+            for widget in self.lista_frame.winfo_children():
+                widget.destroy()
+
+            self.check_vars = []
+            self.student_checks = []
+
+            tk.Label(self.lista_frame, text="Seleccione quienes asistieron:",
+                    font=("Arial", 12, "bold")).pack()
+
+            for nombre in nombres:
+                var = tk.BooleanVar()
+                chk = tk.Checkbutton(self.lista_frame, text=nombre, variable=var)
+                chk.pack(anchor="w")
+
+                self.check_vars.append(var)
+                self.student_checks.append(nombre)
+        
+        except:
+            print("No hay lista Cargada")
+
+    def Elegir_Lista(self):
         ruta = filedialog.askopenfilename(
             filetypes=[("Texto", "*.txt"), ("CSV", "*.csv")]
         )
@@ -71,29 +138,34 @@ class App:
         
         with open(ruta, "r", encoding="utf-8") as f:
             nombres = [line.strip() for line in f.readlines() if line.strip()]
+        
+        with open("Lista_Integrantes", "w") as l:
+            for n in nombres:
+                l.write(str(n)+'\n')
+        f.close()
+        l.close()
 
-        for widget in self.lista_frame.winfo_children():
-            widget.destroy()
 
-        self.check_vars = []
-        self.student_checks = []
+    # ---------------Obtener fecha del dia------------------------     
 
-        tk.Label(self.lista_frame, text="Seleccione quienes asistieron:",
-                 font=("Arial", 12, "bold")).pack()
 
-        for nombre in nombres:
-            var = tk.BooleanVar()
-            chk = tk.Checkbutton(self.lista_frame, text=nombre, variable=var)
-            chk.pack(anchor="w")
+    def Obtener_fecha(self):
+        Fecha_hoy = datetime.now().strftime("%Y-%m-%d")
+        return Fecha_hoy
 
-            self.check_vars.append(var)
-            self.student_checks.append(nombre)
+# ---------------Obtener Datos de perfil------------------------     
 
+    def Obtener_Datos_Perfil(self):
+        with open("Datos_No_tocar", "r", encoding="utf-8") as f:
+            Datos = [line.strip() for line in f.readlines() if line.strip()]
+        return Datos
+    
     # -----------------------------------------------------------
     def registrar(self):
-        usuario = self.entry_user.get().strip()
-        contrasena = self.entry_pass.get().strip()
-        nombre_tutor = self.entry_nombre.get().strip()
+        usuario = self.Correo_Tutor
+        nombre_tutor = self.Nombre_Tutor
+        contrasena = self.contra.get().strip()
+        
         fecha_tutoria = self.entry_fecha.get().strip()
 
         # Validaciones
