@@ -40,10 +40,15 @@ def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria):
         page.locator('a:has-text("Seguimiento")').click()
         page.locator('a[href="/TutoriasDOPEstudiantes/registrotutoria/index"]').click()
 
+
         page.wait_for_selector("#ddlPeriodo")
 
+        
         select_choices(page, "ddlPeriodo", "2 S 2025")
+        
         page.wait_for_load_state("networkidle")
+
+
 
         select_choices(page, "ddlSede", "CA - CAMPUS TECNOLOGICO CENTRAL CARTAGO")
         select_choices(page, "ddlDepartamento", "E - ESCUELA DE INGENIERIA EN ELECTRONICA")
