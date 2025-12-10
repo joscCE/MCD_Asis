@@ -67,7 +67,9 @@ class App:
              # ----- Campos básicos -----
         tk.Label(self.frame_perfil, text="Correo TEC:").grid(row=1, column=0, sticky="w")
         tk.Label(self.frame_perfil, text="Nombre Tutor: (Apellido1 Apellido2 Nombre)").grid(row=3, column=0, sticky="w")
+        tk.Label(self.frame_perfil, text="Anio").grid(row=4, column=0, sticky="w")
         
+
         self.entry_user = tk.Entry(self.frame_perfil, width=30)
         self.entry_nombre = tk.Entry(self.frame_perfil  , width=30)
         
@@ -78,15 +80,31 @@ class App:
 
         self.entry_user.insert(0, str(self.Correo_Tutor))
         self.entry_nombre.insert(0, str(self.Nombre_Tutor))
+        
+        #insertar semestre y anio 
+
+        self.entry_anio = tk.Entry(self.frame_perfil, width=10)
+        self.entry_anio.grid(row=4, column=1)
+
+        self.entry_anio.insert(0,str(self.Obtener_Anio()))
+
+
+        self.sem1 = tk.Checkbutton(self.frame_perfil, text="Sem 1")
+        self.sem1.grid(row=5, column=0)
+
+        self.sem2 = tk.Checkbutton(self.frame_perfil, text="Sem 2")
+        self.sem2.grid(row=5, column=1)
+
 
         # ----- Botones -----
         tk.Button(self.frame_perfil , text="Cargar Lista", command=self.Elegir_Lista)\
-            .grid(row=5, column=0, pady=10)
+            .grid(row=6, column=0, pady=10)
         tk.Button(self.frame_perfil , text="Guardar", command= lambda:[self.Obtener_Enviar_Datos([self.entry_user,self.entry_nombre]), self.cargar_lista(), self.Actualizar_Datos()])\
-            .grid(row=5, column=1, pady=10)
+            .grid(row=6, column=1, pady=10)
 
         #Cargar Datos desde "Datos No tocar"
-        
+
+    
 
     # ---------------------Obtener Datos de los entries --------------------------------------
 
@@ -152,6 +170,10 @@ class App:
     def Obtener_fecha(self):
         Fecha_hoy = datetime.now().strftime("%Y-%m-%d")
         return Fecha_hoy
+    def Obtener_Anio(self):
+        Anio = datetime.now().strftime("%Y")
+        return Anio
+
 
 # ---------------Obtener Datos de perfil------------------------     
 
