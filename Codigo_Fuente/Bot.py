@@ -23,7 +23,7 @@ def select_choices(page, select_id, texto):
 
 
 
-def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria):
+def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria,periodo):
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=False)
@@ -44,7 +44,7 @@ def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria):
         page.wait_for_selector("#ddlPeriodo")
 
         
-        select_choices(page, "ddlPeriodo", "1 S 2026")
+        select_choices(page, "ddlPeriodo", f"{periodo}")
         
         page.wait_for_load_state("networkidle")
 

@@ -1,7 +1,10 @@
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox,ttk
 from Bot import run_bot
 from datetime import datetime
+import csv
+from datetime import date, timedelta
+
 
 
 # ---------------------------
@@ -24,18 +27,34 @@ class App:
             .grid(row=0,column=0, sticky="W")
       
         tk.Button(self.frame , text="Registrar Asistencia", command=self.registrar)\
-            .grid(row=4, column=1)
-    
+            .grid(row=6, column=1)
 
-        tk.Label(self.frame, text="Fecha (YYYY-MM-DD):").grid(row=2, column=0, sticky="w")
+
+        tk.Label(self.frame, text="Tutoria:").grid(row=2, column=0, sticky="w")
+
+        self.tutorias = []
+        for n in range(16):
+            self.tutorias.append(f"Tutoria {n+1}")
+
+        self.tutos = ttk.Combobox(self.frame,values=self.tutorias,width= 27, text="Escoge una tutoria")
+        self.tutos.current(0)
+        self.tutos.grid(row = 2, column= 1)
+
+        
+        self.tutos.bind("<<ComboboxSelected>>", self.Actualizar_fecha)      
+
+
+
+
+        tk.Label(self.frame, text="Fecha (YYYY-MM-DD):").grid(row=3, column=0, sticky="w")
         self.entry_fecha = tk.Entry(self.frame, width=30)
-        self.entry_fecha.grid(row=2, column=1)
+        self.entry_fecha.grid(row=3, column=1)
 
-        tk.Label(self.frame, text="Contrasena:").grid(row=3, column=0, sticky="w")
+        tk.Label(self.frame, text="Contrasena:").grid(row=4, column=0, sticky="w")
         self.contra = tk.Entry(self.frame, width=30, show='*')
-        self.contra.grid(row=3, column=1)
-    
-      
+        self.contra.grid(row=4, column=1)
+
+
         # ----- Lista -----
         self.lista_frame = tk.Frame(self.root)
         self.lista_frame.pack(pady=10)
@@ -59,8 +78,23 @@ class App:
             self.Correo_Tutor = Datos[0] #nombre del tutor
             self.PT = Datos[2]
             self.semestre = tk.StringVar(value=(str(Datos[3]))[:3])
+  
         except:
             print("hubo un error")    
+
+
+        #------Combox para las tutos (se calculan automaticamente las fechas)------
+
+        
+    def Actualizar_fecha(self, event):
+        num_tutoria = self.tutos.current() 
+        tuto1 = datetime.strptime(str(self.PT), "%Y-%m-%d").date()
+        
+        fecha_tutoria_n = tuto1 + timedelta(days= 7*(num_tutoria))
+        self.entry_fecha.delete(0,tk.END)
+        self.entry_fecha.insert(0,str(fecha_tutoria_n))
+
+
 
     # ------------------pestana de perfil-----------------------------------------
     
@@ -72,11 +106,9 @@ class App:
              # ----- Campos básicos -----
         tk.Label(self.frame_perfil, text="Correo TEC:").grid(row=1, column=0, sticky="w")
         tk.Label(self.frame_perfil, text="Nombre Tutor: (Apellido1 Apellido2 Nombre)").grid(row=3, column=0, sticky="w")
-        tk.Label(self.frame_perfil, text="Anio").grid(row=4, column=0, sticky="w")
+    
         tk.Label(self.frame_perfil, text="Fecha primera tuto (YYYY-MM-DD)").grid(row=5, column=0, sticky="w")
                 
-
-
 
         self.entry_user = tk.Entry(self.frame_perfil, width=30)
         self.entry_nombre = tk.Entry(self.frame_perfil  , width=30)
@@ -92,11 +124,8 @@ class App:
         
         #insertar semestre y anio 
 
-        self.entry_anio = tk.Entry(self.frame_perfil, width=10)
-        self.entry_anio.grid(row=4, column=1)
 
         
-
 
         self.sem1 = tk.Checkbutton(self.frame_perfil, text="Sem 1", variable=self.semestre, onvalue="1 S", offvalue="")
         self.sem1.grid(row=6, column=0)
@@ -107,12 +136,9 @@ class App:
 
         #actualizar los espacios
 
-        self.entry_anio.insert(0,str(self.Obtener_Anio()))
         self.entry_user.insert(0, str(self.Correo_Tutor))
         self.entry_nombre.insert(0, str(self.Nombre_Tutor))
         self.entry_PT.insert(0, str(self.PT))
-
-
 
 
         # ----- Botones -----
@@ -123,7 +149,6 @@ class App:
 
         #Cargar Datos desde "Datos No tocar"
 
-    
 
     # ---------------------Obtener Datos de los entries --------------------------------------
 
@@ -131,7 +156,7 @@ class App:
         Datos = []
         for n in Entries:
             if isinstance(n, tk.StringVar):
-                Datos.append(n.get() + " " + self.entry_anio.get())
+                Datos.append(n.get() + " " + self.entry_PT.get()[:4])
                 continue    
             Datos.append(n.get())
         self.guardar_datos(Datos)
@@ -213,6 +238,8 @@ class App:
         
         fecha_tutoria = self.entry_fecha.get().strip()
 
+        periodo = f"{self.semestre.get()} {self.PT[:4]}"
+
         # Validaciones
         if not usuario or not contrasena:
             messagebox.showwarning("Faltan datos", "Debe ingresar usuario y contraseña.")
@@ -240,7 +267,8 @@ class App:
             contrasena,
             lista_asistencia,
             nombre_tutor,
-            fecha_tutoria
+            fecha_tutoria,
+            periodo
         )
 
 
