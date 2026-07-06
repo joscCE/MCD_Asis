@@ -17,6 +17,8 @@ class App:
         self.perfil = None
         self.Nombre_Tutor = None
         self.Correo_Tutor = None
+        self.PT = None
+        self.semestre = tk.StringVar(value="")
 
         tk.Button(self.frame, text="Perfil", command=self.cargar_perfil)\
             .grid(row=0,column=0, sticky="W")
@@ -40,6 +42,7 @@ class App:
 
         self.check_vars = []
         self.student_checks = []
+            
         #-------- Cargar lista de integrantes ----------------------------
         self.cargar_lista()
 
@@ -54,6 +57,8 @@ class App:
             Datos = self.Obtener_Datos_Perfil()
             self.Nombre_Tutor = Datos[1] #correo del tutor
             self.Correo_Tutor = Datos[0] #nombre del tutor
+            self.PT = Datos[2]
+            self.semestre = tk.StringVar(value=(str(Datos[3]))[:3])
         except:
             print("hubo un error")    
 
@@ -68,39 +73,53 @@ class App:
         tk.Label(self.frame_perfil, text="Correo TEC:").grid(row=1, column=0, sticky="w")
         tk.Label(self.frame_perfil, text="Nombre Tutor: (Apellido1 Apellido2 Nombre)").grid(row=3, column=0, sticky="w")
         tk.Label(self.frame_perfil, text="Anio").grid(row=4, column=0, sticky="w")
-        
+        tk.Label(self.frame_perfil, text="Fecha primera tuto (YYYY-MM-DD)").grid(row=5, column=0, sticky="w")
+                
+
+
 
         self.entry_user = tk.Entry(self.frame_perfil, width=30)
         self.entry_nombre = tk.Entry(self.frame_perfil  , width=30)
         
         self.entry_user.grid(row=1, column=1)
         self.entry_nombre.grid(row=3, column=1)
-        
-        #insertar los datos que ya esta en la base en los entries
 
-        self.entry_user.insert(0, str(self.Correo_Tutor))
-        self.entry_nombre.insert(0, str(self.Nombre_Tutor))
+
+
+        self.entry_PT = tk.Entry(self.frame_perfil, width=10)
+        self.entry_PT.grid(row = 5, column = 1)
+        
         
         #insertar semestre y anio 
 
         self.entry_anio = tk.Entry(self.frame_perfil, width=10)
         self.entry_anio.grid(row=4, column=1)
 
+        
+
+
+        self.sem1 = tk.Checkbutton(self.frame_perfil, text="Sem 1", variable=self.semestre, onvalue="1 S", offvalue="")
+        self.sem1.grid(row=6, column=0)
+
+        self.sem2 = tk.Checkbutton(self.frame_perfil, text="Sem 2", variable=self.semestre, onvalue="2 S", offvalue="")
+        self.sem2.grid(row=6, column=1)
+
+
+        #actualizar los espacios
+
         self.entry_anio.insert(0,str(self.Obtener_Anio()))
+        self.entry_user.insert(0, str(self.Correo_Tutor))
+        self.entry_nombre.insert(0, str(self.Nombre_Tutor))
+        self.entry_PT.insert(0, str(self.PT))
 
 
-        self.sem1 = tk.Checkbutton(self.frame_perfil, text="Sem 1")
-        self.sem1.grid(row=5, column=0)
-
-        self.sem2 = tk.Checkbutton(self.frame_perfil, text="Sem 2")
-        self.sem2.grid(row=5, column=1)
 
 
         # ----- Botones -----
         tk.Button(self.frame_perfil , text="Cargar Lista", command=self.Elegir_Lista)\
-            .grid(row=6, column=0, pady=10)
-        tk.Button(self.frame_perfil , text="Guardar", command= lambda:[self.Obtener_Enviar_Datos([self.entry_user,self.entry_nombre]), self.cargar_lista(), self.Actualizar_Datos()])\
-            .grid(row=6, column=1, pady=10)
+            .grid(row=7, column=0, pady=10)
+        tk.Button(self.frame_perfil , text="Guardar", command= lambda:[self.Obtener_Enviar_Datos([self.entry_user,self.entry_nombre, self.entry_PT, self.semestre]), self.cargar_lista(), self.Actualizar_Datos()])\
+            .grid(row=7, column=1, pady=10)
 
         #Cargar Datos desde "Datos No tocar"
 
@@ -111,16 +130,20 @@ class App:
     def Obtener_Enviar_Datos(self, Entries):
         Datos = []
         for n in Entries:
+            if isinstance(n, tk.StringVar):
+                Datos.append(n.get() + " " + self.entry_anio.get())
+                continue    
             Datos.append(n.get())
         self.guardar_datos(Datos)
 
     # ---------------------guardar los datos --------------------------------------
 
     def guardar_datos(self, Datos):
-        with open("Datos_No_tocar", "w") as file:
+        with open("Datos/Datos_No_tocar", "w") as file:
             for dato in Datos:
                 file.write(str(dato)+'\n')
         self.perfil.destroy()
+
     # -----------------------------------------------------------
     def cargar_lista(self):
         try:
@@ -178,7 +201,7 @@ class App:
 # ---------------Obtener Datos de perfil------------------------     
 
     def Obtener_Datos_Perfil(self):
-        with open("Datos_No_tocar", "r", encoding="utf-8") as f:
+        with open("Datos/Datos_No_tocar", "r", encoding="utf-8") as f:
             Datos = [line.strip() for line in f.readlines() if line.strip()]
         return Datos
     

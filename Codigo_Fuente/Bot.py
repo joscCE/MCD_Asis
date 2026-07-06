@@ -44,7 +44,7 @@ def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria):
         page.wait_for_selector("#ddlPeriodo")
 
         
-        select_choices(page, "ddlPeriodo", "2 S 2025")
+        select_choices(page, "ddlPeriodo", "1 S 2026")
         
         page.wait_for_load_state("networkidle")
 
@@ -52,7 +52,7 @@ def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria):
 
         select_choices(page, "ddlSede", "CA - CAMPUS TECNOLOGICO CENTRAL CARTAGO")
         select_choices(page, "ddlDepartamento", "E - ESCUELA DE INGENIERIA EN ELECTRONICA")
-        select_choices(page, "ddlCurso", "EL2114 - CIRCUITOS ELECTRICOS EN CORRIENTE ALTERNA")
+        select_choices(page, "ddlCurso", "EL4703 - SEÑALES Y SISTEMAS")
         select_choices(page, "ddlTutor", f"{nombre_tutor}")
         select_choices(page, "ddlTipoTutoria", "Tutoría grupal")
 
