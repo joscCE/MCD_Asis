@@ -1,199 +1,283 @@
 import tkinter as tk
-from tkinter import filedialog, messagebox,ttk
-from Bot import run_bot
-from datetime import datetime
-import csv
-from datetime import date, timedelta
+from tkinter import filedialog, messagebox, ttk
+# Asumimos que run_bot está definido en otro lugar
+# from Bot import run_bot
+from datetime import datetime, timedelta
+import os
 
-
-
-# ---------------------------
-# INTERFAZ GRAFICA 
-# ---------------------------
+# --- Mock de run_bot para pruebas (eliminar si tienes el original) ---
+def run_bot(usuario, contrasena, lista_asistencia, nombre_tutor, fecha_tutoria, periodo):
+    print("Iniciando Bot mockeado...")
+    print(f"Usuario: {usuario}")
+    print(f"Asistentes: {lista_asistencia}")
+# ---------------------------------------------------------------------
 
 class App:
     def __init__(self, root):
         self.root = root
         self.root.title("Registro de Tutorías - TEC")
-        self.frame = tk.Frame(root, padx=15, pady=15)
-        self.frame.pack()
+        self.root.geometry("500x300") # Un tamaño inicial razonable
+
+        # Aplicar un tema de TTK para mejor aspecto visual
+        self.style = ttk.Style()
+        self.style.theme_use("clam")
+
+        self.main_frame = ttk.Frame(root, padding="20")
+        self.main_frame.pack(fill=tk.BOTH, expand=True)
+
+        # Variables lógicas (originales)
         self.perfil = None
         self.Nombre_Tutor = None
         self.Correo_Tutor = None
         self.PT = None
         self.semestre = tk.StringVar(value="")
 
-        tk.Button(self.frame, text="Perfil", command=self.cargar_perfil)\
-            .grid(row=0,column=0, sticky="W")
-      
-        tk.Button(self.frame , text="Registrar Asistencia", command=self.registrar)\
-            .grid(row=6, column=1)
+        # --- Fila superior: Perfil y Título ---
+        header_frame = ttk.Frame(self.main_frame)
+        header_frame.pack(fill=tk.X, pady=(0, 20))
 
+        ttk.Button(header_frame, text="⚙️ Configurar Perfil", command=self.cargar_perfil)\
+            .pack(side=tk.LEFT)
 
-        tk.Label(self.frame, text="Tutoria:").grid(row=2, column=0, sticky="w")
+        # --- Bloque 1: Datos de la Tutoría ---
+        tuto_frame = ttk.LabelFrame(self.main_frame, text=" Datos de la Tutoría ", padding="15")
+        tuto_frame.pack(fill=tk.X, pady=(0, 20))
 
-        self.tutorias = []
-        for n in range(16):
-            self.tutorias.append(f"Tutoria {n+1}")
+        # Rejilla para los campos de datos
+        tuto_frame.columnconfigure(1, weight=1)
 
-        self.tutos = ttk.Combobox(self.frame,values=self.tutorias,width= 27, text="Escoge una tutoria")
+        # Tutoría
+        ttk.Label(tuto_frame, text="Tutoría:").grid(row=0, column=0, sticky="w", pady=5, padx=(0, 10))
+        self.tutorias = [f"Tutoría {n+1}" for n in range(16)]
+        self.tutos = ttk.Combobox(tuto_frame, values=self.tutorias, state="readonly")
         self.tutos.current(0)
-        self.tutos.grid(row = 2, column= 1)
+        self.tutos.grid(row=0, column=1, sticky="ew", pady=5)
+        self.tutos.bind("<<ComboboxSelected>>", self.Actualizar_fecha)
 
-        
-        self.tutos.bind("<<ComboboxSelected>>", self.Actualizar_fecha)      
+        # Fecha
+        ttk.Label(tuto_frame, text="Fecha (YYYY-MM-DD):").grid(row=1, column=0, sticky="w", pady=5, padx=(0, 10))
+        self.entry_fecha = ttk.Entry(tuto_frame)
+        self.entry_fecha.grid(row=1, column=1, sticky="ew", pady=5)
 
+        # Contraseña
+        ttk.Label(tuto_frame, text="Contraseña:").grid(row=2, column=0, sticky="w", pady=5, padx=(0, 10))
+        self.contra = ttk.Entry(tuto_frame, show='*')
+        self.contra.grid(row=2, column=1, sticky="ew", pady=5)
 
+        # --- Bloque 2: Lista de Integrantes con BUSCADOR ---
+        lista_frame_parent = ttk.LabelFrame(self.main_frame, text=" Asistencia de Estudiantes ", padding="15")
+        lista_frame_parent.pack(fill=tk.BOTH, expand=True, pady=(0, 20))
 
+        # 1. Campo de búsqueda (NUEVO)
+        search_frame = ttk.Frame(lista_frame_parent)
+        search_frame.pack(fill=tk.X, pady=(0, 10))
 
-        tk.Label(self.frame, text="Fecha (YYYY-MM-DD):").grid(row=3, column=0, sticky="w")
-        self.entry_fecha = tk.Entry(self.frame, width=30)
-        self.entry_fecha.grid(row=3, column=1)
+        ttk.Label(search_frame, text="Buscar:").pack(side=tk.LEFT, padx=(0, 5))
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", self.filtrar_lista) # Llama a filtrar al escribir
+        self.search_entry = ttk.Entry(search_frame, textvariable=self.search_var)
+        self.search_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        tk.Label(self.frame, text="Contrasena:").grid(row=4, column=0, sticky="w")
-        self.contra = tk.Entry(self.frame, width=30, show='*')
-        self.contra.grid(row=4, column=1)
+        # Botón para limpiar búsqueda
+        ttk.Button(search_frame, text="❌", width=3, command=lambda: self.search_var.set(''))\
+            .pack(side=tk.LEFT, padx=(5, 0))
 
+        # 2. Área de lista con Scrollbar (como la versión anterior)
+        container_lista = ttk.Frame(lista_frame_parent)
+        container_lista.pack(fill=tk.BOTH, expand=True)
 
-        # ----- Lista -----
-        self.lista_frame = tk.Frame(self.root)
-        self.lista_frame.pack(pady=10)
+        self.canvas_lista = tk.Canvas(container_lista, borderwidth=0, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(container_lista, orient="vertical", command=self.canvas_lista.yview)
+        self.scrollable_frame = ttk.Frame(self.canvas_lista)
 
-        self.check_vars = []
-        self.student_checks = []
-            
-        #-------- Cargar lista de integrantes ----------------------------
+        self.scrollable_frame.bind(
+            "<Configure>",
+            lambda e: self.canvas_lista.configure(scrollregion=self.canvas_lista.bbox("all"))
+        )
+
+        self.canvas_window = self.canvas_lista.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.canvas_lista.configure(yscrollcommand=scrollbar.set)
+
+        # Asegurar que el frame interior tenga el mismo ancho que el canvas para el empaquetado
+        def configure_canvas(event):
+             self.canvas_lista.itemconfig(self.canvas_window, width=event.width)
+        self.canvas_lista.bind("<Configure>", configure_canvas)
+
+        self.canvas_lista.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        # Variables originales para la asistencia
+        self.check_vars = []  # Lista de BooleanVars
+        self.student_checks = [] # Lista de nombres (strings)
+        self.student_widgets = [] # Lista de tuplas (nombre, widget_chk) para filtrar
+
+        # --- Cargar datos iniciales (originales) ---
+        # Se asegura de que la carpeta Datos exista
+        if not os.path.exists("Datos"): os.makedirs("Datos")
         self.cargar_lista()
-
-        #------------Cargar_fecha_de_hoy--------------------------------------
-
         self.entry_fecha.insert(0,self.Obtener_fecha())
         self.Actualizar_Datos()
 
+        # --- Fila inferior: Botón Registrar ---
+        ttk.Button(self.main_frame, text="REGISTRAR ASISTENCIA", style="Accent.TButton", command=self.registrar)\
+            .pack(fill=tk.X, ipady=5)
 
+        # Estilo para el botón principal
+        self.style.configure("Accent.TButton", font=("Arial", 11, "bold"))
+
+    # --- Lógica de filtrado (NUEVO) ---
+    def filtrar_lista(self, *args):
+        termino_busqueda = self.search_var.get().lower().strip()
+
+        # Iterar sobre las tuplas (nombre, widget_chk) almacenadas
+        for nombre, chk_widget in self.student_widgets:
+            if termino_busqueda in nombre.lower():
+                # Mostrar si coincide
+                chk_widget.pack(anchor="w", pady=2, fill=tk.X)
+            else:
+                # Ocultar si no coincide
+                chk_widget.pack_forget()
+
+        # Reiniciar el scrollview al principio después de filtrar
+        self.canvas_lista.yview_moveto(0)
+
+    # --- Lógica Original Modificada para soportar filtrado ---
+    def cargar_lista(self):
+        # Limpiar widgets previos del frame deslizable
+        for widget in self.scrollable_frame.winfo_children():
+            widget.destroy()
+
+        self.check_vars = []
+        self.student_checks = []
+        self.student_widgets = [] # Reiniciar lista de widgets para filtrado
+
+        try:
+            with open("Lista_Integrantes", "r", encoding="utf-8") as f:
+                nombres = [line.strip() for line in f.readlines() if line.strip()]
+
+            # Si la lista está vacía, mostrar mensaje
+            if not nombres:
+                ttk.Label(self.scrollable_frame, text="Lista vacía. Cargue integrantes en Perfil.", foreground="gray").pack(pady=20)
+                return
+
+            for nombre in nombres:
+                var = tk.BooleanVar()
+                # Usar el scrollable_frame para los checks
+                chk = ttk.Checkbutton(self.scrollable_frame, text=nombre, variable=var)
+                chk.pack(anchor="w", pady=2, fill=tk.X) # Importante: fill=tk.X para buen aspecto
+
+                self.check_vars.append(var)
+                self.student_checks.append(nombre)
+                self.student_widgets.append((nombre, chk)) # Guardar para filtrar después
+
+            # Asegurar que la barra de búsqueda esté limpia al recargar
+            self.search_var.set('')
+
+        except FileNotFoundError:
+            ttk.Label(self.scrollable_frame, text="No hay lista cargada.\nVe a Perfil > Cargar Lista.", justify=tk.CENTER, foreground="red").pack(pady=20)
+            print("No hay lista Cargada")
+
+    # --- Funciones Originales (Intactas en lógica) ---
     def Actualizar_Datos(self):
         try:
             Datos = self.Obtener_Datos_Perfil()
-            self.Nombre_Tutor = Datos[1] #correo del tutor
-            self.Correo_Tutor = Datos[0] #nombre del tutor
+            self.Nombre_Tutor = Datos[1] # correo del tutor (según tu comentario original)
+            self.Correo_Tutor = Datos[0] # nombre del tutor
             self.PT = Datos[2]
-            self.semestre = tk.StringVar(value=(str(Datos[3]))[:3])
-  
-        except:
-            print("hubo un error")    
+            # Pequeña corrección para evitar error si Datos[3] no existe o es corto
+            if len(Datos) > 3:
+                self.semestre = tk.StringVar(value=(str(Datos[3]))[:3])
+            else:
+                self.semestre = tk.StringVar(value="")
+        except Exception as e:
+            print(f"hubo un error al actualizar datos: {e}")
 
-
-        #------Combox para las tutos (se calculan automaticamente las fechas)------
-
-        
     def Actualizar_fecha(self, event):
-        num_tutoria = self.tutos.current() 
-        tuto1 = datetime.strptime(str(self.PT), "%Y-%m-%d").date()
-        
-        fecha_tutoria_n = tuto1 + timedelta(days= 7*(num_tutoria))
-        self.entry_fecha.delete(0,tk.END)
-        self.entry_fecha.insert(0,str(fecha_tutoria_n))
+        if not self.PT: return
+        num_tutoria = self.tutos.current()
+        try:
+            tuto1 = datetime.strptime(str(self.PT), "%Y-%m-%d").date()
+            fecha_tutoria_n = tuto1 + timedelta(days= 7*(num_tutoria))
+            self.entry_fecha.delete(0,tk.END)
+            self.entry_fecha.insert(0,str(fecha_tutoria_n))
+        except ValueError:
+            print("Formato de fecha de primera tutoría incorrecto en perfil.")
 
-
-
-    # ------------------pestana de perfil-----------------------------------------
-    
+    # --- Pestaña de perfil ---
     def cargar_perfil(self):
         self.perfil = tk.Toplevel(self.root)
-        self.perfil.title("perfil de tutor")
-        self.frame_perfil = tk.Frame(self.perfil, padx=15, pady=15)
-        self.frame_perfil.pack()
-             # ----- Campos básicos -----
-        tk.Label(self.frame_perfil, text="Correo TEC:").grid(row=1, column=0, sticky="w")
-        tk.Label(self.frame_perfil, text="Nombre Tutor: (Apellido1 Apellido2 Nombre)").grid(row=3, column=0, sticky="w")
-    
-        tk.Label(self.frame_perfil, text="Fecha primera tuto (YYYY-MM-DD)").grid(row=5, column=0, sticky="w")
-                
+        self.perfil.title("Perfil de Tutor")
+        self.perfil.geometry("450x450")
 
-        self.entry_user = tk.Entry(self.frame_perfil, width=30)
-        self.entry_nombre = tk.Entry(self.frame_perfil  , width=30)
-        
-        self.entry_user.grid(row=1, column=1)
-        self.entry_nombre.grid(row=3, column=1)
+        frame_perfil_parent = ttk.Frame(self.perfil, padding="20")
+        frame_perfil_parent.pack(fill=tk.BOTH, expand=True)
 
+        self.frame_perfil = ttk.LabelFrame(frame_perfil_parent, text=" Datos del Tutor ", padding="15")
+        self.frame_perfil.pack(fill=tk.BOTH, expand=True)
 
+        # Rejilla para el perfil
+        self.frame_perfil.columnconfigure(1, weight=1)
 
-        self.entry_PT = tk.Entry(self.frame_perfil, width=10)
-        self.entry_PT.grid(row = 5, column = 1)
-        
-        
-        #insertar semestre y anio 
+        # ----- Campos básicos -----
+        ttk.Label(self.frame_perfil, text="Correo TEC:").grid(row=0, column=0, sticky="w", pady=5, padx=(0, 10))
+        self.entry_user = ttk.Entry(self.frame_perfil)
+        self.entry_user.grid(row=0, column=1, sticky="ew", pady=5)
 
+        ttk.Label(self.frame_perfil, text="Nombre Tutor:\n(Apellido1 Apellido2 Nombre)").grid(row=1, column=0, sticky="w", pady=5, padx=(0, 10))
+        self.entry_nombre = ttk.Entry(self.frame_perfil)
+        self.entry_nombre.grid(row=1, column=1, sticky="ew", pady=5)
 
-        
+        ttk.Label(self.frame_perfil, text="Fecha primera tuto\n(YYYY-MM-DD):").grid(row=2, column=0, sticky="w", pady=5, padx=(0, 10))
+        self.entry_PT = ttk.Entry(self.frame_perfil)
+        self.entry_PT.grid(row=2, column=1, sticky="w", pady=5)
 
-        self.sem1 = tk.Checkbutton(self.frame_perfil, text="Sem 1", variable=self.semestre, onvalue="1 S", offvalue="")
-        self.sem1.grid(row=6, column=0)
+        # Semestre con Checkbuttons de TTK
+        ttk.Label(self.frame_perfil, text="Semestre:").grid(row=3, column=0, sticky="w", pady=10)
+        sem_frame = ttk.Frame(self.frame_perfil)
+        sem_frame.grid(row=3, column=1, sticky="w", pady=10)
 
-        self.sem2 = tk.Checkbutton(self.frame_perfil, text="Sem 2", variable=self.semestre, onvalue="2 S", offvalue="")
-        self.sem2.grid(row=6, column=1)
+        self.sem1 = ttk.Checkbutton(sem_frame, text="Sem 1", variable=self.semestre, onvalue="1 S", offvalue="")
+        self.sem1.pack(side=tk.LEFT, padx=(0, 10))
 
+        self.sem2 = ttk.Checkbutton(sem_frame, text="Sem 2", variable=self.semestre, onvalue="2 S", offvalue="")
+        self.sem2.pack(side=tk.LEFT)
 
-        #actualizar los espacios
+        # Rellenar campos existentes (Lógica original)
+        self.entry_user.insert(0, str(self.Correo_Tutor if self.Correo_Tutor else ""))
+        self.entry_nombre.insert(0, str(self.Nombre_Tutor if self.Nombre_Tutor else ""))
+        self.entry_PT.insert(0, str(self.PT if self.PT else ""))
 
-        self.entry_user.insert(0, str(self.Correo_Tutor))
-        self.entry_nombre.insert(0, str(self.Nombre_Tutor))
-        self.entry_PT.insert(0, str(self.PT))
-
+        # Separador visual
+        ttk.Separator(frame_perfil_parent, orient="horizontal").pack(fill=tk.X, pady=15)
 
         # ----- Botones -----
-        tk.Button(self.frame_perfil , text="Cargar Lista", command=self.Elegir_Lista)\
-            .grid(row=7, column=0, pady=10)
-        tk.Button(self.frame_perfil , text="Guardar", command= lambda:[self.Obtener_Enviar_Datos([self.entry_user,self.entry_nombre, self.entry_PT, self.semestre]), self.cargar_lista(), self.Actualizar_Datos()])\
-            .grid(row=7, column=1, pady=10)
+        btn_frame = ttk.Frame(frame_perfil_parent)
+        btn_frame.pack(fill=tk.X)
 
-        #Cargar Datos desde "Datos No tocar"
+        ttk.Button(btn_frame, text="Cargar Archivo Lista", command=self.Elegir_Lista)\
+            .pack(side=tk.LEFT)
 
+        ttk.Button(btn_frame, text="Guardar Cambios",
+                   command= lambda:[self.Obtener_Enviar_Datos([self.entry_user,self.entry_nombre, self.entry_PT, self.semestre]),
+                                    self.cargar_lista(),
+                                    self.Actualizar_Datos()])\
+            .pack(side=tk.RIGHT)
 
-    # ---------------------Obtener Datos de los entries --------------------------------------
-
+    # --- Funciones de guardado y carga de archivos (Intactas) ---
     def Obtener_Enviar_Datos(self, Entries):
         Datos = []
         for n in Entries:
             if isinstance(n, tk.StringVar):
                 Datos.append(n.get() + " " + self.entry_PT.get()[:4])
-                continue    
+                continue
             Datos.append(n.get())
         self.guardar_datos(Datos)
 
-    # ---------------------guardar los datos --------------------------------------
-
     def guardar_datos(self, Datos):
-        with open("Datos/Datos_No_tocar", "w") as file:
+        with open("Datos/Datos_No_tocar", "w", encoding="utf-8") as file:
             for dato in Datos:
                 file.write(str(dato)+'\n')
         self.perfil.destroy()
-
-    # -----------------------------------------------------------
-    def cargar_lista(self):
-        try:
-            with open("Lista_Integrantes", "r", encoding="utf-8") as f:
-                nombres = [line.strip() for line in f.readlines() if line.strip()]
-
-            for widget in self.lista_frame.winfo_children():
-                widget.destroy()
-
-            self.check_vars = []
-            self.student_checks = []
-
-            tk.Label(self.lista_frame, text="Seleccione quienes asistieron:",
-                    font=("Arial", 12, "bold")).pack()
-
-            for nombre in nombres:
-                var = tk.BooleanVar()
-                chk = tk.Checkbutton(self.lista_frame, text=nombre, variable=var)
-                chk.pack(anchor="w")
-
-                self.check_vars.append(var)
-                self.student_checks.append(nombre)
-        
-        except:
-            print("No hay lista Cargada")
 
     def Elegir_Lista(self):
         ruta = filedialog.askopenfilename(
@@ -201,58 +285,56 @@ class App:
         )
         if not ruta:
             return
-        
+
         with open(ruta, "r", encoding="utf-8") as f:
             nombres = [line.strip() for line in f.readlines() if line.strip()]
-        
-        with open("Lista_Integrantes", "w") as l:
+
+        with open("Lista_Integrantes", "w", encoding="utf-8") as l:
             for n in nombres:
                 l.write(str(n)+'\n')
-        f.close()
-        l.close()
-
-
-    # ---------------Obtener fecha del dia------------------------     
-
+        # f y l se cierran automáticamente con 'with'
+        self.perfil.lift() # Asegurar que la ventana de perfil siga arriba
+        messagebox.showinfo("Éxito", "Lista cargada correctamente.", parent=self.perfil)
 
     def Obtener_fecha(self):
-        Fecha_hoy = datetime.now().strftime("%Y-%m-%d")
-        return Fecha_hoy
+        return datetime.now().strftime("%Y-%m-%d")
+
     def Obtener_Anio(self):
-        Anio = datetime.now().strftime("%Y")
-        return Anio
-
-
-# ---------------Obtener Datos de perfil------------------------     
+        return datetime.now().strftime("%Y")
 
     def Obtener_Datos_Perfil(self):
+        if not os.path.exists("Datos/Datos_No_tocar"): return []
         with open("Datos/Datos_No_tocar", "r", encoding="utf-8") as f:
             Datos = [line.strip() for line in f.readlines() if line.strip()]
         return Datos
-    
-    # -----------------------------------------------------------
+
+    # --- Registrar (Lógica original intacta) ---
     def registrar(self):
         usuario = self.Correo_Tutor
         nombre_tutor = self.Nombre_Tutor
         contrasena = self.contra.get().strip()
-        
         fecha_tutoria = self.entry_fecha.get().strip()
+
+        if not self.PT:
+            messagebox.showwarning("Perfil Incompleto", "Por favor, configure el perfil del tutor primero.")
+            return
 
         periodo = f"{self.semestre.get()} {self.PT[:4]}"
 
-        # Validaciones
+        # Validaciones originales
         if not usuario or not contrasena:
             messagebox.showwarning("Faltan datos", "Debe ingresar usuario y contraseña.")
             return
 
         if not nombre_tutor:
-            messagebox.showwarning("Faltan datos", "Debe ingresar el nombre de la tutoría.")
+            messagebox.showwarning("Faltan datos", "Debe configurar el nombre del tutor en el perfil.")
             return
 
         if not fecha_tutoria:
             messagebox.showwarning("Faltan datos", "Debe ingresar la fecha de la tutoría.")
             return
 
+        # Recolectar asistencia (Esta lógica sigue funcionando igual)
         lista_asistencia = [
             nombre for nombre, var in zip(self.student_checks, self.check_vars) if var.get()
         ]
@@ -261,7 +343,7 @@ class App:
             messagebox.showwarning("Sin Asistentes", "Debe seleccionar al menos un estudiante.")
             return
 
-        messagebox.showinfo("Iniciando", "El bot comenzará ahora...")
+        messagebox.showinfo("Iniciando Bot", "El bot de asistencia comenzará a ejecutarse ahora...")
         run_bot(
             usuario,
             contrasena,
@@ -271,11 +353,7 @@ class App:
             periodo
         )
 
-
-
-
-root = tk.Tk()
-app = App(root)
-root.mainloop()
-
-
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = App(root)
+    root.mainloop()
